@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dashboard Clôture 2026</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,sans-serif;background:#F5F4EF;color:#1a1a18;min-height:100vh;padding:1.5rem}
+.wrap{max-width:1400px;margin:0 auto}
+.header{background:white;border-radius:12px;border:1px solid #e5e3da;padding:1rem 1.25rem;margin-bottom:1rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.logo{font-size:1.1rem;font-weight:600;letter-spacing:1px}.logo .gold{color:#B8982A}
+.badge{background:#FAEEDA;color:#633806;border-radius:20px;padding:4px 12px;font-size:12px;font-weight:500}
+.btn-refresh{background:none;border:1px solid #d3d1c7;border-radius:8px;padding:6px 14px;font-size:12px;color:#5F5E5A;cursor:pointer;display:flex;align-items:center;gap:6px}
+.btn-refresh:hover{border-color:#B8982A;color:#B8982A}
+.card{background:white;border-radius:12px;border:1px solid #e5e3da;padding:1.25rem;margin-bottom:1rem}
+.stat-row{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:0}
+.stat{background:#F5F4EF;border-radius:8px;padding:10px 14px;font-size:12px;flex:1;min-width:130px;text-align:center}
+.stat strong{display:block;font-size:1.5rem;font-weight:600;color:#B8982A}
+.filter-row{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
+input[type=text]{border:1px solid #d3d1c7;border-radius:8px;padding:7px 10px;font-size:13px;flex:1;min-width:180px}
+.filter-btn{font-size:12px;padding:4px 12px;border-radius:20px;border:0.5px solid #d3d1c7;background:none;cursor:pointer;color:#5F5E5A}
+.filter-btn.active{background:#B8982A;color:white;border-color:#B8982A}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:0.4px;color:#888780;padding:8px 6px;border-bottom:2px solid #e5e3da;text-align:center;white-space:nowrap}
+th.col-magasin{text-align:left}
+td{padding:7px 6px;border-bottom:0.5px solid #f0ede4;text-align:center;vertical-align:middle}
+td.col-magasin{text-align:left;font-weight:600}
+.pastille{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;color:white}
+.p-ok{background:#3B6D11}
+.p-partiel{background:#B8982A}
+.p-non{background:#e5e3da;color:#a8a69c}
+.mini{font-size:10.5px;color:#888780;display:block;margin-top:1px}
+#loading{text-align:center;color:#888780;font-size:13px;padding:3rem}
+.spinner{display:inline-block;width:22px;height:22px;border:2px solid #e5e3da;border-top-color:#B8982A;border-radius:50%;animation:spin 0.8s linear infinite;margin-right:8px;vertical-align:middle}
+@keyframes spin{to{transform:rotate(360deg)}}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:#5F5E5A;margin-top:10px}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend .pastille{width:14px;height:14px}
+.alert{border-radius:8px;padding:10px 12px;font-size:12px;margin-bottom:12px;display:flex;align-items:flex-start;gap:8px}
+.alert-error{background:#FCEBEB;color:#A32D2D}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div class="logo"><span class="gold">EDGARD</span> OPTICIENS</div>
+    <div style="display:flex;align-items:center;gap:10px">
+      <div class="badge">Dashboard Clôture 2026</div>
+      <button class="btn-refresh" onclick="chargerDonnees()"><i class="ti ti-refresh"></i> Actualiser</button>
+    </div>
+  </div>
+
+  <div id="alert-zone"></div>
+
+  <div class="card" id="card-stats" style="display:none">
+    <div class="stat-row" id="stats-row"></div>
+  </div>
+
+  <div class="card">
+    <div class="filter-row">
+      <input type="text" id="search" placeholder="Rechercher un magasin…" oninput="afficherTableau()">
+      <button class="filter-btn active" onclick="setFiltre('all',this)">Tous</button>
+      <button class="filter-btn" onclick="setFiltre('incomplet',this)">Incomplets</button>
+      <button class="filter-btn" onclick="setFiltre('complet',this)">Complets</button>
+    </div>
+    <div id="loading"><span class="spinner"></span>Chargement des données…</div>
+    <div style="overflow-x:auto">
+      <table id="tableau" style="display:none">
+        <thead>
+          <tr>
+            <th class="col-magasin">Magasin</th>
+            <th>BL Four.</th>
+            <th>Caisse</th>
+            <th>Chèques</th>
+            <th>Stock 30/09</th>
+            <th>Inventaire 23/09</th>
+            <th>Dossiers atelier</th>
+            <th>Tiers-Payant</th>
+            <th>Immos</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div class="legend">
+      <span><span class="pastille p-ok"></span>Reçu / complet</span>
+      <span><span class="pastille p-partiel"></span>Envoyé, en attente de retour</span>
+      <span><span class="pastille p-non"></span>Pas encore lancé</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const DASHBOARD_KEY = 'Tl_TEIXhRBN_G-QuxIp5JsSvdW3pnKkA';
+let data = [];
+let filtreActuel = 'all';
+
+function setFiltre(f, btn){
+  filtreActuel = f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  afficherTableau();
+}
+
+function pastille(state, label){
+  const cls = state==='ok' ? 'p-ok' : state==='partiel' ? 'p-partiel' : 'p-non';
+  const icon = state==='ok' ? 'ti-check' : state==='partiel' ? 'ti-clock' : 'ti-minus';
+  return '<span class="pastille '+cls+'"><i class="ti '+icon+'"></i></span>'+(label?'<span class="mini">'+label+'</span>':'');
+}
+
+function estComplet(m){
+  const c30 = m.cloture30 || {};
+  const c30ok = c30.bl && c30.caisse && c30.cheques && c30.stock;
+  const inv23ok = (m.inventaire23 && m.inventaire23.nb_etapes >= 5);
+  const dosOk = !m.dossiersAtelier || m.dossiersAtelier.recu;
+  const tpOk = m.tiersPayant && m.tiersPayant.recu;
+  const immosOk = !m.immos || m.immos.recu;
+  return c30ok && inv23ok && dosOk && tpOk && immosOk;
+}
+
+function afficherStats(){
+  const total = data.length;
+  const complets = data.filter(estComplet).length;
+  const c30recus = data.filter(m=>m.cloture30 && m.cloture30.bl && m.cloture30.caisse && m.cloture30.cheques && m.cloture30.stock).length;
+  const tpRecus = data.filter(m=>m.tiersPayant && m.tiersPayant.recu).length;
+  const dosRecus = data.filter(m=>m.dossiersAtelier && m.dossiersAtelier.recu).length;
+  document.getElementById('card-stats').style.display = 'block';
+  document.getElementById('stats-row').innerHTML =
+    '<div class="stat"><strong>'+total+'</strong>Magasins suivis</div>'+
+    '<div class="stat"><strong>'+complets+' / '+total+'</strong>Dossiers complets</div>'+
+    '<div class="stat"><strong>'+c30recus+' / '+total+'</strong>Clôture 30/09 finalisée</div>'+
+    '<div class="stat"><strong>'+tpRecus+' / '+total+'</strong>Tiers-Payant reçu</div>'+
+    '<div class="stat"><strong>'+dosRecus+' / '+total+'</strong>Dossiers atelier reçus</div>';
+}
+
+function afficherTableau(){
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  let list = data.filter(m => m.magasin.toLowerCase().includes(q));
+  if(filtreActuel==='complet') list = list.filter(estComplet);
+  if(filtreActuel==='incomplet') list = list.filter(m=>!estComplet(m));
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = list.map(m=>{
+    const c30 = m.cloture30 || {};
+    const inv23 = m.inventaire23 || {};
+    const dos = m.dossiersAtelier;
+    const tp = m.tiersPayant;
+    const immos = m.immos;
+    return '<tr>'+
+      '<td class="col-magasin">'+m.magasin+'</td>'+
+      '<td>'+pastille(c30.bl?'ok':'non')+'</td>'+
+      '<td>'+pastille(c30.caisse?'ok':'non')+'</td>'+
+      '<td>'+pastille(c30.cheques?'ok':'non')+'</td>'+
+      '<td>'+pastille(c30.stock?'ok':'non')+'</td>'+
+      '<td>'+pastille(inv23.nb_etapes>=5?'ok':inv23.nb_etapes>0?'partiel':'non', (inv23.nb_etapes||0)+'/5')+'</td>'+
+      '<td>'+(dos ? pastille(dos.recu?'ok':dos.envoye?'partiel':'non', dos.recu?dos.nb+' dossiers':'') : pastille('non'))+'</td>'+
+      '<td>'+(tp ? pastille(tp.recu?'ok':'non', tp.recu?tp.dernier_envoi:'') : pastille('non'))+'</td>'+
+      '<td>'+(immos ? pastille(immos.recu?'ok':immos.envoye?'partiel':'non') : pastille('non'))+'</td>'+
+    '</tr>';
+  }).join('');
+}
+
+function chargerDonnees(){
+  document.getElementById('loading').style.display = 'block';
+  document.getElementById('tableau').style.display = 'none';
+  document.getElementById('alert-zone').innerHTML = '';
+  fetch('https://edgard-opticiens.app.n8n.cloud/webhook/dashboard-data?key='+encodeURIComponent(DASHBOARD_KEY))
+    .then(r=>r.json())
+    .then(res=>{
+      if(res.status !== 'ok'){
+        document.getElementById('alert-zone').innerHTML =
+          '<div class="alert alert-error"><i class="ti ti-alert-circle"></i>Accès refusé ou erreur serveur.</div>';
+        document.getElementById('loading').style.display = 'none';
+        return;
+      }
+      data = res.magasins;
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('tableau').style.display = 'table';
+      afficherStats();
+      afficherTableau();
+    })
+    .catch(e=>{
+      document.getElementById('alert-zone').innerHTML =
+        '<div class="alert alert-error"><i class="ti ti-alert-circle"></i>Erreur réseau : '+e.message+'</div>';
+      document.getElementById('loading').style.display = 'none';
+    });
+}
+chargerDonnees();
+</script>
+</body>
+</html>
