@@ -22,10 +22,11 @@ body{font-family:system-ui,-apple-system,sans-serif;background:#F5F4EF;color:#1a
 input[type=text]{border:1px solid #d3d1c7;border-radius:8px;padding:7px 10px;font-size:13px;flex:1;min-width:180px}
 .filter-btn{font-size:12px;padding:4px 12px;border-radius:20px;border:0.5px solid #d3d1c7;background:none;cursor:pointer;color:#5F5E5A}
 .filter-btn.active{background:#B8982A;color:white;border-color:#B8982A}
-table{width:100%;border-collapse:collapse;font-size:12.5px}
-th{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:0.4px;color:#888780;padding:8px 6px;border-bottom:2px solid #e5e3da;text-align:center;white-space:nowrap}
-th.col-magasin{text-align:left}
-td{padding:7px 6px;border-bottom:0.5px solid #f0ede4;text-align:center;vertical-align:middle}
+table{width:100%;border-collapse:collapse;font-size:12.5px;table-layout:fixed}
+th{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:0.4px;color:#888780;padding:8px 4px;border-bottom:2px solid #e5e3da;text-align:center;white-space:normal;line-height:1.3}
+th.col-magasin{text-align:left;width:110px}
+th.col-etape{width:80px}
+td{padding:7px 4px;border-bottom:0.5px solid #f0ede4;text-align:center;vertical-align:middle}
 td.col-magasin{text-align:left;font-weight:600}
 .pastille{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:12px;color:white}
 .p-ok{background:#3B6D11}
@@ -71,14 +72,18 @@ td.col-magasin{text-align:left;font-weight:600}
         <thead>
           <tr>
             <th class="col-magasin">Magasin</th>
-            <th>BL Four.</th>
-            <th>Caisse</th>
-            <th>Chèques</th>
-            <th>Stock 30/09</th>
-            <th>Inventaire 23/09</th>
-            <th>Dossiers atelier</th>
-            <th>Tiers-Payant</th>
-            <th>Immos</th>
+            <th class="col-etape">BL Four.<br>(30/09)</th>
+            <th class="col-etape">Caisse<br>(30/09)</th>
+            <th class="col-etape">Chèques<br>(30/09)</th>
+            <th class="col-etape">Stock<br>(30/09)</th>
+            <th class="col-etape">Stock<br>(23/09)</th>
+            <th class="col-etape">Rétro-<br>cessions</th>
+            <th class="col-etape">BL<br>(23/09)</th>
+            <th class="col-etape">Goodies</th>
+            <th class="col-etape">Procédure<br>30/09</th>
+            <th class="col-etape">Dossiers<br>atelier</th>
+            <th class="col-etape">Tiers-<br>Payant</th>
+            <th class="col-etape">Immos</th>
           </tr>
         </thead>
         <tbody id="tbody"></tbody>
@@ -113,7 +118,8 @@ function pastille(state, label){
 function estComplet(m){
   const c30 = m.cloture30 || {};
   const c30ok = c30.bl && c30.caisse && c30.cheques && c30.stock;
-  const inv23ok = (m.inventaire23 && m.inventaire23.nb_etapes >= 5);
+  const inv23 = m.inventaire23 || {};
+  const inv23ok = inv23.stock && inv23.retrocessions && inv23.bl && inv23.goodies && inv23.procedure;
   const dosOk = !m.dossiersAtelier || m.dossiersAtelier.recu;
   const tpOk = m.tiersPayant && m.tiersPayant.recu;
   const immosOk = !m.immos || m.immos.recu;
@@ -153,7 +159,11 @@ function afficherTableau(){
       '<td>'+pastille(c30.caisse?'ok':'non')+'</td>'+
       '<td>'+pastille(c30.cheques?'ok':'non')+'</td>'+
       '<td>'+pastille(c30.stock?'ok':'non')+'</td>'+
-      '<td>'+pastille(inv23.nb_etapes>=5?'ok':inv23.nb_etapes>0?'partiel':'non', (inv23.nb_etapes||0)+'/5')+'</td>'+
+      '<td>'+pastille(inv23.stock?'ok':'non')+'</td>'+
+      '<td>'+pastille(inv23.retrocessions?'ok':'non')+'</td>'+
+      '<td>'+pastille(inv23.bl?'ok':'non')+'</td>'+
+      '<td>'+pastille(inv23.goodies?'ok':'non')+'</td>'+
+      '<td>'+pastille(inv23.procedure?'ok':'non')+'</td>'+
       '<td>'+(dos ? pastille(dos.recu?'ok':dos.envoye?'partiel':'non', dos.recu?dos.nb+' dossiers':'') : pastille('non'))+'</td>'+
       '<td>'+(tp ? pastille(tp.recu?'ok':'non', tp.recu?tp.dernier_envoi:'') : pastille('non'))+'</td>'+
       '<td>'+(immos ? pastille(immos.recu?'ok':immos.envoye?'partiel':'non') : pastille('non'))+'</td>'+
