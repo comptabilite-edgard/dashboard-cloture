@@ -41,6 +41,9 @@ td.col-magasin{text-align:left;font-weight:600}
 .legend .pastille{width:14px;height:14px}
 .alert{border-radius:8px;padding:10px 12px;font-size:12px;margin-bottom:12px;display:flex;align-items:flex-start;gap:8px}
 .alert-error{background:#FCEBEB;color:#A32D2D}
+.info{background:#E8EEFB;color:#2C4A8C}
+.pastille.manuel{cursor:pointer;transition:transform 0.1s}
+.pastille.manuel:hover{transform:scale(1.12);box-shadow:0 0 0 2px #d3d1c7 inset}
 </style>
 </head>
 <body>
@@ -54,6 +57,7 @@ td.col-magasin{text-align:left;font-weight:600}
   </div>
 
   <div id="alert-zone"></div>
+  <div class="alert info"><i class="ti ti-info-circle"></i>Dossiers atelier, Tiers-Payant et Immos ne sont plus suivis automatiquement : cliquez sur les pastilles de ces 3 colonnes pour les cocher vous-même (non fait → envoyé → reçu). C'est enregistré uniquement dans ce navigateur.</div>
 
   <div class="card" id="card-stats" style="display:none">
     <div class="stat-row" id="stats-row"></div>
@@ -99,8 +103,32 @@ td.col-magasin{text-align:left;font-weight:600}
 
 <script>
 const DASHBOARD_KEY = 'Tl_TEIXhRBN_G-QuxIp5JsSvdW3pnKkA';
+const MANUEL_KEY = 'dashboard_manuel_v1';
+const MANUEL_CHAMPS = ['dossiersAtelier','tiersPayant','immos'];
+const MANUEL_CYCLE = ['non','partiel','ok'];
 let data = [];
 let filtreActuel = 'all';
+
+function chargerManuel(){
+  try{ return JSON.parse(localStorage.getItem(MANUEL_KEY)) || {}; }catch(e){ return {}; }
+}
+function sauverManuel(m){
+  try{ localStorage.setItem(MANUEL_KEY, JSON.stringify(m)); }catch(e){}
+}
+function getManuel(magasin, champ){
+  const m = chargerManuel();
+  return (m[magasin] && m[magasin][champ]) || 'non';
+}
+function cycleManuel(magasin, champ){
+  const m = chargerManuel();
+  if(!m[magasin]) m[magasin] = {};
+  const cur = m[magasin][champ] || 'non';
+  const next = MANUEL_CYCLE[(MANUEL_CYCLE.indexOf(cur)+1) % MANUEL_CYCLE.length];
+  m[magasin][champ] = next;
+  sauverManuel(m);
+  afficherStats();
+  afficherTableau();
+}
 
 function setFiltre(f, btn){
   filtreActuel = f;
@@ -114,15 +142,22 @@ function pastille(state, label){
   const icon = state==='ok' ? 'ti-check' : state==='partiel' ? 'ti-clock' : 'ti-minus';
   return '<span class="pastille '+cls+'"><i class="ti '+icon+'"></i></span>'+(label?'<span class="mini">'+label+'</span>':'');
 }
+function pastilleManuelle(magasin, champ){
+  const state = getManuel(magasin, champ);
+  const cls = state==='ok' ? 'p-ok' : state==='partiel' ? 'p-partiel' : 'p-non';
+  const icon = state==='ok' ? 'ti-check' : state==='partiel' ? 'ti-clock' : 'ti-minus';
+  const titre = state==='ok' ? 'Reçu — cliquer pour repasser à \'non fait\'' : state==='partiel' ? 'Envoyé — cliquer pour passer à \'reçu\'' : 'Non fait — cliquer pour passer à \'envoyé\'';
+  return '<span class="pastille manuel '+cls+'" title="'+titre+'" onclick="cycleManuel(\''+magasin.replace(/'/g,"\\'")+'\',\''+champ+'\')"><i class="ti '+icon+'"></i></span>';
+}
 
 function estComplet(m){
   const c30 = m.cloture30 || {};
   const c30ok = c30.bl && c30.caisse && c30.cheques && c30.stock;
   const inv23 = m.inventaire23 || {};
   const inv23ok = inv23.stock && inv23.retrocessions && inv23.bl && inv23.goodies && inv23.procedure;
-  const dosOk = !m.dossiersAtelier || m.dossiersAtelier.recu;
-  const tpOk = m.tiersPayant && m.tiersPayant.recu;
-  const immosOk = !m.immos || m.immos.recu;
+  const dosOk = getManuel(m.magasin,'dossiersAtelier') === 'ok';
+  const tpOk = getManuel(m.magasin,'tiersPayant') === 'ok';
+  const immosOk = getManuel(m.magasin,'immos') === 'ok';
   return c30ok && inv23ok && dosOk && tpOk && immosOk;
 }
 
@@ -130,8 +165,8 @@ function afficherStats(){
   const total = data.length;
   const complets = data.filter(estComplet).length;
   const c30recus = data.filter(m=>m.cloture30 && m.cloture30.bl && m.cloture30.caisse && m.cloture30.cheques && m.cloture30.stock).length;
-  const tpRecus = data.filter(m=>m.tiersPayant && m.tiersPayant.recu).length;
-  const dosRecus = data.filter(m=>m.dossiersAtelier && m.dossiersAtelier.recu).length;
+  const tpRecus = data.filter(m=>getManuel(m.magasin,'tiersPayant')==='ok').length;
+  const dosRecus = data.filter(m=>getManuel(m.magasin,'dossiersAtelier')==='ok').length;
   document.getElementById('card-stats').style.display = 'block';
   document.getElementById('stats-row').innerHTML =
     '<div class="stat"><strong>'+total+'</strong>Magasins suivis</div>'+
@@ -150,9 +185,6 @@ function afficherTableau(){
   tbody.innerHTML = list.map(m=>{
     const c30 = m.cloture30 || {};
     const inv23 = m.inventaire23 || {};
-    const dos = m.dossiersAtelier;
-    const tp = m.tiersPayant;
-    const immos = m.immos;
     return '<tr>'+
       '<td class="col-magasin">'+m.magasin+'</td>'+
       '<td>'+pastille(c30.bl?'ok':'non')+'</td>'+
@@ -164,9 +196,9 @@ function afficherTableau(){
       '<td>'+pastille(inv23.bl?'ok':'non')+'</td>'+
       '<td>'+pastille(inv23.goodies?'ok':'non')+'</td>'+
       '<td>'+pastille(inv23.procedure?'ok':'non')+'</td>'+
-      '<td>'+(dos ? pastille(dos.recu?'ok':dos.envoye?'partiel':'non', dos.recu?dos.nb+' dossiers':'') : pastille('non'))+'</td>'+
-      '<td>'+(tp ? pastille(tp.recu?'ok':'non', tp.recu?tp.dernier_envoi:'') : pastille('non'))+'</td>'+
-      '<td>'+(immos ? pastille(immos.recu?'ok':immos.envoye?'partiel':'non') : pastille('non'))+'</td>'+
+      '<td>'+pastilleManuelle(m.magasin,'dossiersAtelier')+'</td>'+
+      '<td>'+pastilleManuelle(m.magasin,'tiersPayant')+'</td>'+
+      '<td>'+pastilleManuelle(m.magasin,'immos')+'</td>'+
     '</tr>';
   }).join('');
 }
